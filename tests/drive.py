@@ -651,8 +651,25 @@ def release_test(apk):
     crash_check("release")
 
 
+def settle():
+    """A fresh emulator is slow for a while (its launcher can show 'not responding'). Wait that out first."""
+    sh("settings put global hide_error_dialogs 1")
+    sh("settings put secure immersive_mode_confirmations confirmed")
+    sh("input keyevent 82")
+    sh("input keyevent 3")
+    end = time.time() + 120
+    calm = 0
+    while time.time() < end and calm < 3:
+        busy = "Application Not Responding" in sh("dumpsys window windows | grep -i 'not responding'")
+        load = sh("cat /proc/loadavg").split()
+        calm = calm + 1 if (not busy and load and float(load[0]) < 4.0) else 0
+        time.sleep(5)
+    log(f"  emulator settled (load {sh('cat /proc/loadavg').split()[:1]})")
+
+
 def main():
     debug_apk, release_apk = sys.argv[1], sys.argv[2]
+    settle()
     start_pc()
     try:
         full_test(debug_apk)
