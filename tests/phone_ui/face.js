@@ -158,19 +158,43 @@
       this.weatherSeed = Array.from({ length: 16 }, () => [Math.random(), Math.random(), 0.6 + Math.random() * 0.8]);
       this.running = false;
       this._last = 0;
+      this.inView = null;             // from the IntersectionObserver: false while the canvas isn't on screen
       this.resize();
-      window.addEventListener("resize", () => this.resize());
+      // Follow the canvas's own size: window "resize" fires while .face-wrap is still animating its height,
+      // which left the bitmap at the old size (a squashed or stretched face) until the next resize.
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => { this.resize(); if (this.inView === null && this.visible()) this.start(); }).observe(canvas);
+      } else {
+        window.addEventListener("resize", () => { this.resize(); setTimeout(() => this.resize(), 300); });
+      }
+      // Stop drawing while the canvas is hidden (the other screen, the face hidden while typing, scrolled away)
+      // and start again by itself once it's back.
+      if (window.IntersectionObserver) {
+        new IntersectionObserver((entries) => {
+          this.inView = entries[entries.length - 1].isIntersecting;
+          if (this.inView) { this.resize(); this.start(); }
+        }).observe(canvas);
+      }
       document.addEventListener("visibilitychange", () => { if (!document.hidden) this.start(); });
     }
 
     resize() {
       const r = this.canvas.getBoundingClientRect();
       const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-      this.cssW = Math.max(120, r.width || 300);
-      this.cssH = Math.max(90, r.height || 220);
-      this.canvas.width = Math.round(this.cssW * dpr);
-      this.canvas.height = Math.round(this.cssH * dpr);
+      this.cssW = Math.max(60, r.width || 300);
+      this.cssH = Math.max(40, r.height || 220);
       this.dpr = dpr;
+      const w = Math.round(this.cssW * dpr), h = Math.round(this.cssH * dpr);
+      if (this.canvas.width !== w || this.canvas.height !== h) {   // setting the size clears the bitmap
+        this.canvas.width = w; this.canvas.height = h;
+        if (this.running) { try { this.draw(); } catch (e) { /* the loop will draw */ } }
+      }
+    }
+
+    visible() {
+      if (document.hidden || !this.canvas.isConnected) return false;
+      if (this.inView !== null) return this.inView;
+      return this.canvas.offsetParent !== null;     // no IntersectionObserver (yet): is it displayed at all?
     }
 
     // ---- what the page tells it
@@ -217,7 +241,7 @@
       if (this.running) return;
       this.running = true;
       const loop = (ms) => {
-        if (document.hidden) { this.running = false; return; }
+        if (!this.visible()) { this.running = false; return; }
         if (ms - this._last >= 32) {      // about 30 frames a second
           this._last = ms;
           try { this.draw(); } catch (e) { console.warn("face", e); }

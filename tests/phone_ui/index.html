@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0E1014">
 <meta name="color-scheme" content="dark">
 <title>Max</title>
@@ -19,17 +19,21 @@
 <!-- pairing -->
 <section id="pair" class="pair" hidden>
   <div class="pair-card">
-    <canvas id="pairFace" class="pair-face" aria-hidden="true"></canvas>
-    <h1>Pair with Max</h1>
-    <p class="muted">On your PC, ask Max to pair your phone (or say “turn on phone link” first). He'll show a 6-digit code.</p>
-    <form id="pairForm" autocomplete="off">
-      <label for="code" class="sr-only">6-digit code</label>
-      <input id="code" class="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code"
-             placeholder="000000" aria-label="6-digit code from your PC">
-      <button id="pairBtn" class="btn primary wide" type="submit">Pair</button>
-    </form>
-    <p id="pairMsg" class="pair-msg" role="alert"></p>
-    <button id="changeAddr" class="link" type="button" hidden>Change PC address</button>
+    <div class="pair-intro">
+      <canvas id="pairFace" class="pair-face" aria-hidden="true"></canvas>
+      <h1>Pair with Max</h1>
+      <p class="muted">On your PC, ask Max to pair your phone (or say “turn on phone link” first). He'll show a 6-digit code.</p>
+    </div>
+    <div class="pair-act">
+      <form id="pairForm" autocomplete="off">
+        <label for="code" class="sr-only">6-digit code</label>
+        <input id="code" class="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code"
+               placeholder="000000" aria-label="6-digit code from your PC">
+        <button id="pairBtn" class="btn primary wide" type="submit">Pair</button>
+      </form>
+      <p id="pairMsg" class="pair-msg" role="alert"></p>
+      <button id="changeAddr" class="link" type="button" hidden>Change PC address</button>
+    </div>
   </div>
 </section>
 
@@ -48,8 +52,10 @@
   <main class="panels">
     <!-- chat -->
     <div class="panel" id="p-chat" role="tabpanel" aria-labelledby="t-chat">
-      <div id="chat" class="chat" role="log" aria-live="polite"></div>
-      <button id="jump" class="jump" type="button" hidden aria-label="Scroll to the newest message">↓ New</button>
+      <div class="chat-wrap">
+        <div id="chat" class="chat" role="log" aria-live="polite"></div>
+        <button id="jump" class="jump" type="button" hidden aria-label="Scroll to the newest message">↓ New</button>
+      </div>
       <div id="confirm" class="confirm" hidden>
         <p id="confirmQ"></p>
         <div class="confirm-btns">
@@ -87,7 +93,7 @@
       <div class="panel-head"><h2>Memories</h2><span id="memCount" class="muted small"></span></div>
       <form id="memForm" class="search">
         <label for="memQ" class="sr-only">Search his memories</label>
-        <input id="memQ" type="search" placeholder="Search his memories (or #tag)" enterkeyhint="search">
+        <input id="memQ" type="search" placeholder="Search or #tag" enterkeyhint="search">
         <button class="btn" type="submit">Search</button>
       </form>
       <div id="memChips" class="chips"></div>
@@ -151,5 +157,6 @@
 <audio id="player" preload="auto"></audio>
 <script src="/ui/face.js"></script>
 <script src="/ui/app.js"></script>
+<script src="/ui/layout.js"></script>
 </body>
 </html>
