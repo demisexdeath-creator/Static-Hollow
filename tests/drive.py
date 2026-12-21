@@ -85,17 +85,33 @@ def stop_pc():
 
 
 # ------------------------------------------------------------------ native screens (uiautomator)
+LAST_DUMP = [""]
+
+
 def nodes():
+    out = ""
     for _ in range(4):
+        sh("rm -f /sdcard/ui.xml")
         out = sh("uiautomator dump /sdcard/ui.xml", timeout=40)
         xml = adb("exec-out", "cat", "/sdcard/ui.xml")
         if "<hierarchy" in xml:
+            LAST_DUMP[0] = xml
             try:
-                return list(ET.fromstring(xml[xml.index("<?xml") if "<?xml" in xml else xml.index("<hierarchy"):]).iter("node"))
-            except (ET.ParseError, ValueError):
-                pass
+                found = list(ET.fromstring(xml[xml.index("<hierarchy"):xml.rindex("</hierarchy>") + 12]).iter("node"))
+            except (ET.ParseError, ValueError) as e:
+                log(f"  (couldn't read the screen dump: {e})")
+                found = []
+            # a system "isn't responding" box covering the app: press Wait
+            for n in found:
+                if n.get("resource-id") == "android:id/aerr_wait":
+                    log("  (a system 'not responding' box was up; pressed Wait)")
+                    sh("input tap %d %d" % center(n))
+                    time.sleep(2)
+                    break
+            else:
+                return found
         time.sleep(1.5)
-    log("  (uiautomator dump failed: " + out.strip()[:120] + ")")
+    log("  (uiautomator dump failed: " + out.strip()[:160] + ")")
     return []
 
 
@@ -104,18 +120,29 @@ def center(n):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
-def find_native(res_id, wait=20):
+FAILS = [0]
+
+
+def find_native(res_id, wait=20, quiet=False):
     end = time.time() + wait
     while time.time() < end:
         for n in nodes():
             if n.get("resource-id") in (f"{PKG}:id/{res_id}", res_id):
                 return n
         time.sleep(1)
+    if not quiet:
+        FAILS[0] += 1
+        name = f"notfound_{FAILS[0]}_{res_id.split('/')[-1]}"
+        (OUT / f"{name}.xml").write_text(LAST_DUMP[0])
+        ids = sorted(set(re.findall(r'resource-id="([^"]+)"', LAST_DUMP[0])))
+        pk = sorted(set(re.findall(r'package="([^"]+)"', LAST_DUMP[0])))
+        log(f"  (no {res_id} on screen; screen shows packages {pk}, ids {ids[:12]})")
+        shot(name)
     return None
 
 
 def native_text(res_id):
-    n = find_native(res_id, wait=3)
+    n = find_native(res_id, wait=3, quiet=True)
     return n.get("text", "") if n is not None else ""
 
 
@@ -326,8 +353,10 @@ def full_test(apk):
     size = re.search(r"(\d+)x(\d+)", sh("wm size"))
     w, h = int(size.group(1)), int(size.group(2))
     log(f"  screen {w}x{h}")
+    sh("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
+    sh("input keyevent 82")   # wake/unlock
     sh(f"am start -W -n {PKG}/.MainActivity")
-    time.sleep(3)
+    time.sleep(4)
     if not setup_screen("A"):
         return
     page = Page()
@@ -553,7 +582,7 @@ def release_test(apk):
         hide_keyboard()
         sh("input tap %d %d" % center(c))
     time.sleep(4)
-    allow = find_native("com.android.permissioncontroller:id/permission_allow_button", wait=8)
+    allow = find_native("com.android.permissioncontroller:id/permission_allow_button", wait=8, quiet=True)
     if allow is not None:
         shot("B_04_notification_permission")
         sh("input tap %d %d" % center(allow))
