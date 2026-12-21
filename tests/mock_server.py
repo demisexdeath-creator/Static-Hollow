@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 
 UI = Path(sys.argv[2] if len(sys.argv) > 2 else "phone_ui").resolve()
 REQLOG = open(sys.argv[3] if len(sys.argv) > 3 else "requests.log", "a", buffering=1)
+REMIND_AT = float(sys.argv[4]) if len(sys.argv) > 4 else 0.0   # a test reminder that goes off soon
 TOKEN = "tok_" + "x" * 39
 LOCK = threading.Condition()
 EVENTS = []
@@ -209,7 +210,9 @@ class H(BaseHTTPRequestHandler):
             now = time.time()
             return self._send(200, {"reminders": [
                 {"id": "r1", "at": now + 3600, "text": "call Riley", "kind": "reminder"},
-                {"id": "r2", "at": now + 7200, "text": "pizza out of the oven", "kind": "timer"}]})
+                {"id": "r2", "at": now + 7200, "text": "pizza out of the oven", "kind": "timer"}]
+                + ([{"id": "r3", "at": REMIND_AT, "text": "test reminder from Max", "kind": "reminder"}]
+                   if REMIND_AT > now else [])})
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):

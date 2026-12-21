@@ -61,13 +61,21 @@ def shot(name):
 
 # ------------------------------------------------------------------ fake PC
 MOCK = None
+REMIND_AT = time.time() + 150       # the fake PC's test reminder goes off 2.5 minutes after the test starts
+PAIR_XY = None                       # where the pairing code box is on screen (found in the debug run)
 
 
 def start_pc():
     global MOCK
     MOCK = subprocess.Popen([sys.executable, str(HERE / "mock_server.py"), str(PORT), str(HERE / "phone_ui"),
-                             str(OUT / "pc_requests.log")], stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                             str(OUT / "pc_requests.log"), str(REMIND_AT)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     time.sleep(1.5)
+
+
+def pc_log():
+    f = OUT / "pc_requests.log"
+    return f.read_text() if f.exists() else ""
 
 
 def stop_pc():
@@ -100,7 +108,7 @@ def find_native(res_id, wait=20):
     end = time.time() + wait
     while time.time() < end:
         for n in nodes():
-            if n.get("resource-id") == f"{PKG}:id/{res_id}":
+            if n.get("resource-id") in (f"{PKG}:id/{res_id}", res_id):
                 return n
         time.sleep(1)
     return None
@@ -308,6 +316,7 @@ def setup_screen(tag):
 
 
 def full_test(apk):
+    global PAIR_XY
     log("=== Debug build: full walk-through ===")
     log(adb("install", "-r", "-g", apk).strip()[-200:])
     sh(f"pm grant {PKG} android.permission.RECORD_AUDIO")
@@ -333,6 +342,7 @@ def full_test(apk):
     shot("A_02_pair")
     log("  bridge present in page: " + str(page.js("!!window.MaxPhone")))
     page.calibrate(w, h)
+    PAIR_XY = page.screen_xy("code")
 
     # pairing: a wrong code first, then the right one
     page.tap("code")
@@ -351,10 +361,8 @@ def full_test(apk):
     time.sleep(3)
     shot("A_04_chat")
 
-    # typed chat with Max's voice on
-    if page.visible("hear"):
-        page.tap("hear")
-        log("  hear-his-voice now: " + repr(page.js("document.getElementById('hear').getAttribute('aria-pressed') || document.getElementById('hear').className")))
+    # typed chat; "hear him on this phone" is on by default, so his voice should play here
+    log("  hear him on this phone: " + repr(page.js("document.getElementById('hear').getAttribute('aria-pressed')")))
     page.tap("msg")
     type_text("hello max")
     shot("A_05_typing")
@@ -365,6 +373,11 @@ def full_test(apk):
     page.wait("!document.getElementById('confirm').hidden", 8, "the yes/no box")
     time.sleep(1.5)
     shot("A_06_reply_and_confirm")
+    played = "GET /api/audio/a1" in pc_log()
+    log("  his voice clip fetched by the phone: " + str(played))
+    if not played:
+        problem("his voice clip wasn't fetched for a typed message with 'hear him' on")
+    log("  player: " + repr(page.js("(()=>{const p=document.getElementById('player');return p?{src:!!p.src,paused:p.paused,t:p.currentTime,err:p.error&&p.error.code}:null})()")))
     page.tap("yes")
     page.wait("document.getElementById('confirm').hidden", 8, "the yes/no box to close")
     time.sleep(3)
@@ -377,6 +390,8 @@ def full_test(apk):
         if page.wait("document.getElementById('chat').innerText.toLowerCase().includes('testing my voice')", 15,
                      "the voice transcript"):
             log("  voice: the recording reached the PC and came back as words")
+        m = re.findall(r"POST /api/voice\?audio=(\d) len=(\d+)", pc_log())
+        log(f"  voice upload: {m[-1] if m else 'none'}")
         log("  mic hint now: " + repr(page.js("document.getElementById('micHint').innerText")))
         time.sleep(3)
         shot("A_08_voice")
@@ -389,60 +404,103 @@ def full_test(apk):
         shot(f"A_09_{name}")
     page.tap("testNotify")
     time.sleep(2)
-    notes = sh(f"dumpsys notification --noredact | grep -A3 'pkg={PKG}' | head -20")
-    log("  test notification posted: " + str(PKG in notes))
+    notes = sh("dumpsys notification --noredact")
+    log("  test notification posted: " + str("This is how his reminders will look" in notes))
+
+    # "Change PC address" and then Back: should come back to Max, still paired
+    page.tap("changeAddr2")
+    time.sleep(2)
+    n = find_native("address", wait=10)
+    log("  change address opens setup with the address filled in: " +
+        str(n is not None and ADDRESS in (n.get("text") or "")))
+    log("  setup status line (should be empty here): " + repr(native_text("status")))
+    shot("A_10_change_address")
+    sh("input keyevent 4")
+    time.sleep(4)
+    log("  back from setup returns to Max: " + str("MainActivity" in resumed()))
+    page.ws.close()
+    page2 = Page()
+    if not page2.connect(20):
+        problem("no page after Back from setup")
+        shot("A_11_back_from_setup")
+        return
+    page2.wait("!document.getElementById('app').hidden", 15, "still paired after Back")
+    page2.off, page2.dpr = page.off, page.dpr
+    page2.console = page.console + page2.console
+    page = page2
+    shot("A_11_back_from_setup")
+
+    # his reminder goes off as a phone notification
+    wait = REMIND_AT + 15 - time.time()
+    if wait > 0:
+        log(f"  waiting {wait:.0f}s for the test reminder")
+        time.sleep(wait)
+    notes = sh("dumpsys notification --noredact")
+    fired = "test reminder from Max" in notes
+    log("  reminder went off as a notification: " + str(fired))
+    if not fired:
+        problem("the test reminder didn't show as a notification")
+        (OUT / "alarms.txt").write_text("\n".join(l for l in sh("dumpsys alarm").splitlines() if PKG in l))
     sh("cmd statusbar expand-notifications")
     time.sleep(2)
-    shot("A_10_notification")
+    shot("A_12_notifications")
     sh("cmd statusbar collapse")
     time.sleep(1)
 
-    alarms = sh(f"dumpsys alarm | grep -c {PKG}")
-    log(f"  alarm lines for the app (reminders + sync): {alarms.strip()}")
-    pend = sh(f"dumpsys alarm | grep -B1 -A4 'pkg={PKG}\\|{PKG}' | head -40")
-    (OUT / "alarms.txt").write_text(pend)
-
-    # back to chat, leave the app and come back
-    page.tap("t-chat")
+    # leave the app and come back
     sh("input keyevent 3")
     time.sleep(2)
     sh(f"am start -n {PKG}/.MainActivity")
     time.sleep(4)
-    shot("A_11_came_back")
+    shot("A_13_came_back")
 
-    # the PC goes away
+    # the PC goes away and comes back while the app is open
     stop_pc()
     time.sleep(6)
-    shot("A_12_pc_off_in_page")
-    sh(f"am force-stop {PKG}")
-    sh(f"am start -n {PKG}/.MainActivity")
-    time.sleep(8)
-    shot("A_13_offline_screen")
-    log("  offline screen shown: " + str(find_native("retry", wait=5) is not None))
+    shot("A_14_pc_off_in_page")
     start_pc()
-    r = find_native("retry", wait=3)
+    back = page.wait("!document.getElementById('banner').offsetParent || document.getElementById('banner').hidden", 40)
+    log("  page reconnected by itself when the PC came back: " + str(back))
+    if not back:
+        problem("the page didn't reconnect by itself when the PC came back")
+    time.sleep(2)
+    shot("A_15_pc_back_in_page")
+    page.ws.close()
+    (OUT / "page_console.txt").write_text("\n".join(page.console))
+    expected = ("ERR_CONNECTION_REFUSED", "ERR_EMPTY_RESPONSE", "ERR_CONNECTION_RESET", "/api/pair")  # PC off / wrong code
+    bad = [c for c in page.console if c.startswith(("EXCEPTION", "console.error", "log.error"))
+           and not any(x in c for x in expected)]
+    log(f"  page console: {len(page.console)} lines, {len(bad)} unexpected errors")
+    for b in bad[:15]:
+        problem("page: " + b[:300])
+
+    # the app is opened while the PC is off: the "PC isn't answering" screen, then Retry
+    stop_pc()
+    log("  force-stop: " + sh(f"am force-stop {PKG}").strip())
+    time.sleep(2)
+    log("  start: " + sh(f"am start -W -n {PKG}/.MainActivity").strip().replace("\n", " | ")[:400])
+    time.sleep(2)
+    shot("A_16_opening_with_pc_off")
+    log("  resumed: " + resumed())
+    time.sleep(6)
+    shot("A_17_offline_screen")
+    r = find_native("retry", wait=8)
+    log("  offline screen shown: " + str(r is not None))
+    if r is None:
+        problem("the 'PC isn't answering' screen didn't show when the PC was off")
+    start_pc()
     if r is not None:
         x, y = center(r)
         sh(f"input tap {x} {y}")
         time.sleep(6)
-    shot("A_14_back_online")
-
-    if page.ws:
-        try:
-            page.ws.close()
-        except Exception:  # noqa: BLE001
-            pass
-    p2 = Page()
-    if p2.connect(20):
-        log("  after restart, still paired: " + str(p2.wait("!document.getElementById('app').hidden", 10)))
-        time.sleep(1)
-        page.console += p2.console
-    (OUT / "page_console.txt").write_text("\n".join(page.console))
-    bad = [c for c in page.console if c.startswith(("EXCEPTION", "console.error", "log.error"))]
-    log(f"  page console: {len(page.console)} lines, {len(bad)} errors")
-    for b in bad[:15]:
-        problem("page: " + b[:300])
+    shot("A_18_retry")
+    p3 = Page()
+    if p3.connect(20):
+        log("  after Retry, the page is back and still paired: " +
+            str(p3.wait("!document.getElementById('app').hidden", 15)))
+        p3.ws.close()
     crash_check("debug")
+    (OUT / "logcat_debug.txt").write_text(adb("logcat", "-d", "-v", "time", "-b", "main,system,crash")[-600000:])
 
 
 def release_test(apk):
@@ -450,12 +508,78 @@ def release_test(apk):
     adb("uninstall", PKG)
     adb("logcat", "-c", "-b", "all")
     log(adb("install", "-r", apk).strip()[-200:])
+    sh(f"appops set {PKG} SCHEDULE_EXACT_ALARM allow")
     sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(3)
-    if setup_screen("B"):
-        time.sleep(8)
-        shot("B_02_page")
-        log("  release: page screen is up: " + str("MainActivity" in resumed()))
+    if find_native("address", wait=25) is None:
+        problem(f"[B] setup screen didn't show (resumed: {resumed()})")
+        return
+    # a wrong address first
+    n = find_native("address", wait=5)
+    x, y = center(n)
+    sh(f"input tap {x} {y}")
+    type_text("10.0.2.2:1")
+    hide_keyboard()
+    c = find_native("connect", wait=5)
+    sh("input tap %d %d" % center(c))
+    time.sleep(6)
+    log("  wrong address says: " + repr(native_text("status")))
+    shot("B_01_wrong_address")
+    # Find my PC (scans this network for Max)
+    f = find_native("find", wait=5)
+    sh("input tap %d %d" % center(f))
+    time.sleep(1)
+    shot("B_02_finding")
+    found = None
+    end = time.time() + 40
+    while time.time() < end and found is None:
+        for nd in nodes():
+            if nd.get("resource-id", "").endswith(":id/found_list"):
+                kids = [k for k in nd.iter("node") if k is not nd and k.get("text")]
+                if kids:
+                    found = kids[0]
+        time.sleep(2)
+    log("  Find my PC: " + (repr(found.get("text")) if found is not None else "found nothing") +
+        "; status " + repr(native_text("status")))
+    shot("B_03_found")
+    if found is not None:
+        sh("input tap %d %d" % center(found))
+    else:
+        problem("Find my PC didn't find the PC (it may be on another network in the emulator)")
+        sh("input tap %d %d" % center(n))
+        for _ in range(20):
+            sh("input keyevent KEYCODE_DEL")
+        type_text(ADDRESS)
+        hide_keyboard()
+        sh("input tap %d %d" % center(c))
+    time.sleep(4)
+    allow = find_native("com.android.permissioncontroller:id/permission_allow_button", wait=8)
+    if allow is not None:
+        shot("B_04_notification_permission")
+        sh("input tap %d %d" % center(allow))
+        log("  allowed notifications")
+        time.sleep(3)
+    shot("B_05_pair")
+    before = pc_log().count("POST /api/pair")
+    if PAIR_XY:
+        sh(f"input tap {PAIR_XY[0]} {PAIR_XY[1]}")
+        time.sleep(1)
+        type_text("123456")
+        sh("input keyevent 66")
+        time.sleep(5)
+        hide_keyboard()
+        time.sleep(2)
+    paired = pc_log().count("POST /api/pair") > before and pc_log().rstrip().endswith("auth=yes")
+    log("  release: paired and talking to the PC: " + str(paired))
+    if not paired:
+        problem("release build: pairing didn't go through")
+    shot("B_06_chat")
+    sh("input keyevent 4")
+    time.sleep(2)
+    log("  Back from chat leaves the app: " + str(PKG not in resumed()))
+    sh(f"am start -n {PKG}/.MainActivity")
+    time.sleep(6)
+    shot("B_07_reopened")
     crash_check("release")
 
 

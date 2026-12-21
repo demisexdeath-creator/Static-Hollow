@@ -11,7 +11,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -45,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var offline: View
     private var mainFrameFailed = false
+    private var webGone = false
     private val io: ExecutorService = Executors.newSingleThreadExecutor()
     private val recorder by lazy { Recorder(cacheDir) }
 
@@ -74,7 +77,7 @@ class MainActivity : AppCompatActivity() {
         offline = findViewById(R.id.offline)
         findViewById<TextView>(R.id.offline_body).text = getString(R.string.offline_body) + "\n\n" + address
         findViewById<Button>(R.id.retry).setOnClickListener { loadHome() }
-        findViewById<Button>(R.id.change_address).setOnClickListener { openSetup() }
+        findViewById<Button>(R.id.change_address).setOnClickListener { openSetup(offline = true) }
         setUpWebView()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -137,6 +140,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            // Android can stop the page's process to free memory (often while the app is in the background).
+            // Without this the whole app would close; instead, start the screen again.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (view === web && !webGone) {
+                    webGone = true
+                    (web.parent as? ViewGroup)?.removeView(web)
+                    web.destroy()
+                    recreate()
+                }
+                return true
+            }
+
             override fun onReceivedHttpError(
                 view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse
             ) {
@@ -196,8 +211,13 @@ class MainActivity : AppCompatActivity() {
         offline.visibility = View.VISIBLE
     }
 
-    fun openSetup() {
-        startActivity(Intent(this, SetupActivity::class.java).putExtra(SetupActivity.EXTRA_CHANGE, true))
+    /** offline: opened from the "PC isn't answering" screen, so the setup screen says why. */
+    fun openSetup(offline: Boolean = false) {
+        startActivity(
+            Intent(this, SetupActivity::class.java)
+                .putExtra(SetupActivity.EXTRA_CHANGE, true)
+                .putExtra(SetupActivity.EXTRA_OFFLINE, offline)
+        )
         finish()
     }
 
@@ -266,7 +286,7 @@ class MainActivity : AppCompatActivity() {
     /** Hands the result to window.maxVoiceResult(jsonString) in the page. */
     private fun voiceResult(json: String) {
         runOnUiThread {
-            if (!isFinishing && ::web.isInitialized) {
+            if (!isFinishing && ::web.isInitialized && !webGone) {
                 web.evaluateJavascript(
                     "window.maxVoiceResult && window.maxVoiceResult(" + JSONObject.quote(json) + ")", null
                 )
@@ -293,7 +313,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::web.isInitialized) {
+        if (::web.isInitialized && !webGone) {
             web.onResume()
             web.evaluateJavascript("window.maxAppResumed && window.maxAppResumed()", null)
         }
@@ -305,13 +325,13 @@ class MainActivity : AppCompatActivity() {
                 io.execute { recorder.stop()?.delete() }
                 voiceResult(error("stopped: the app went to the background"))
             }
-            web.onPause()
+            if (!webGone) web.onPause()
         }
         super.onPause()
     }
 
     override fun onDestroy() {
-        if (::web.isInitialized) {
+        if (::web.isInitialized && !webGone) {
             web.removeJavascriptInterface("MaxPhone")
             web.stopLoading()
             web.destroy()

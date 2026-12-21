@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -63,7 +64,14 @@ class SetupActivity : AppCompatActivity() {
             }
         }
         if (intent.getBooleanExtra(EXTRA_CHANGE, false) && Prefs.address(this) != null) {
-            statusText.text = getString(R.string.offline_body)
+            if (intent.getBooleanExtra(EXTRA_OFFLINE, false)) statusText.text = getString(R.string.offline_body)
+            // Changed your mind? Back goes to Max on the PC you already had, instead of closing the app.
+            onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    startActivity(Intent(this@SetupActivity, MainActivity::class.java))
+                    finish()
+                }
+            })
         }
     }
 
@@ -184,5 +192,6 @@ class SetupActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_CHANGE = "change"
+        const val EXTRA_OFFLINE = "offline"
     }
 }

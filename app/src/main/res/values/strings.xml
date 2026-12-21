@@ -5,7 +5,7 @@
     <!-- Setup -->
     <string name="setup_title">Connect to Max\'s PC</string>
     <string name="setup_body">On your PC, ask Max to turn on phone link and pair your phone. He shows an address like 192.168.1.23:47830. Type it here, or let the app find your PC on this Wi-Fi.</string>
-    <string name="setup_address_hint">192.168.1.23:47830 or my-pc.tailnet.ts.net:47830</string>
+    <string name="setup_address_hint">e.g. 192.168.1.23:47830</string>
     <string name="setup_connect">Connect</string>
     <string name="setup_find">Find my PC</string>
     <string name="setup_checking">Checking %1$s…</string>
