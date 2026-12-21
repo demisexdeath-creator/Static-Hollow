@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 /** Phone notifications and vibration. */
@@ -32,15 +33,33 @@ object Notify {
         nm.createNotificationChannels(listOf(reminders, max))
     }
 
-    fun canPost(ctx: Context): Boolean =
-        Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
+    /**
+     * Would Android show a notification from Max right now? False when notifications are off for the app
+     * (13+: the POST_NOTIFICATIONS permission; any version: the switch in Settings), or for that channel.
+     */
+    fun canPost(ctx: Context, channel: String? = null): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
+        ) return false
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return false
+        if (channel != null) {
+            val ch = ctx.getSystemService(NotificationManager::class.java)?.getNotificationChannel(channel)
+            if (ch != null && ch.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
+    }
 
-    /** Shows a notification; tapping it opens the app. */
-    fun show(ctx: Context, title: String, text: String, channel: String = CH_MAX, id: Int = nextId()) {
-        if (!canPost(ctx) || text.isBlank()) return
-        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+    /**
+     * Shows a notification; tapping it opens the app. False if it couldn't be shown (notifications off).
+     * quietIfShowing: if a notification with this id is already up, update it without a second sound/buzz.
+     */
+    fun show(
+        ctx: Context, title: String, text: String, channel: String = CH_MAX, id: Int = nextId(),
+        quietIfShowing: Boolean = false
+    ): Boolean {
+        if (text.isBlank() || !canPost(ctx, channel)) return false
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return false
         ensureChannels(ctx)
         val open = PendingIntent.getActivity(
             ctx, 0,
@@ -57,11 +76,13 @@ object Notify {
             .setAutoCancel(true)
             .setContentIntent(open)
             .setCategory(if (channel == CH_REMINDERS) Notification.CATEGORY_REMINDER else Notification.CATEGORY_MESSAGE)
+            .setOnlyAlertOnce(quietIfShowing)
             .build()
-        try {
+        return try {
             nm.notify(id, n)
+            true
         } catch (e: SecurityException) {
-            // notifications turned off for this app
+            false   // notifications turned off for this app
         }
     }
 

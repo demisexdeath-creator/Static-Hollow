@@ -71,7 +71,7 @@
                 android:background="@drawable/btn_accent"
                 android:text="@string/setup_connect"
                 android:textAllCaps="false"
-                android:textColor="@color/on_accent"
+                android:textColor="@color/btn_accent_text"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -96,7 +96,9 @@
             android:layout_marginTop="16dp"
             android:indeterminate="true"
             android:indeterminateTint="@color/accent"
-            android:visibility="gone" />
+            android:visibility="invisible" />
+        <!-- invisible, never gone: its space stays, so the found PCs below don't jump up under your finger
+             when the scan ends -->
 
         <TextView
             android:id="@+id/status"

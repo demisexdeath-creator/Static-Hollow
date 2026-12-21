@@ -49,23 +49,31 @@ object Reminders {
     }
 
     /** Schedules this list (from the page, or from a background sync) and remembers it. */
+    @Synchronized
     fun schedule(ctx: Context, json: String) {
         val items = parse(json) ?: return
+        val before = Prefs.remindersJson(ctx)?.let { parse(it) }.orEmpty()
         Prefs.setRemindersJson(ctx, json)
-        apply(ctx, items)
+        apply(ctx, items, before)
     }
 
     /** After a reboot: put back the alarms from the last list we had. */
+    @Synchronized
     fun rescheduleSaved(ctx: Context) {
         val json = Prefs.remindersJson(ctx) ?: return
         val items = parse(json) ?: return
-        apply(ctx, items)
+        apply(ctx, items, items)
     }
 
+    /** before: the list the alarms were set from last time (to know which of them are already due). */
     @Synchronized
-    private fun apply(ctx: Context, items: List<Item>) {
+    private fun apply(ctx: Context, items: List<Item>, before: List<Item>) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         val now = System.currentTimeMillis()
+        // The PC drops a reminder from its list once it's due, but its alarm can still be on the way (an inexact
+        // alarm can be late): never cancel an alarm whose time has already come, or that reminder never shows.
+        val due = HashSet<String>()
+        for (old in before) if (old.atMs <= now) due.add(old.id)
         val keep = HashSet<String>()
         for (item in items) {
             if (item.atMs <= now || item.atMs > now + HORIZON_MS) continue
@@ -82,6 +90,7 @@ object Reminders {
             setAlarm(am, item.atMs, pi)
         }
         for (old in Prefs.scheduledIds(ctx) - keep) {
+            if (old in due) continue   // goes off by itself (or already did); ReminderReceiver shows it
             val pi: PendingIntent? = PendingIntent.getBroadcast(
                 ctx, requestCode(old), baseIntent(ctx, old),
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
@@ -108,12 +117,17 @@ object Reminders {
 
     fun requestCode(id: String): Int = id.hashCode()
 
+    /**
+     * Exact: USE_EXACT_ALARM (13+) / SCHEDULE_EXACT_ALARM (12/12L) from the manifest. If the user took the latter
+     * away on 12/12L, fall back to an inexact alarm (it can be late, up to an hour), and BootReceiver sets them
+     * again on time once it's allowed again.
+     */
     private fun setAlarm(am: AlarmManager, atMs: Long, pi: PendingIntent) {
         try {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
             } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)  // within a few minutes
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)  // can be late (up to an hour)
             }
         } catch (e: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
@@ -156,11 +170,17 @@ object Reminders {
     /**
      * The page asked for a notification: if it's a reminder the phone already has an alarm for (going off
      * right now), reuse that notification's number so it doesn't show twice.
+     * The page adds a label ("Reminder: call Riley", "Timer: pizza") to the saved text ("call Riley", "pizza"),
+     * so its text matches when it is the saved text or ends with it.
      */
     fun notificationIdFor(ctx: Context, text: String): Int? {
         val json = Prefs.remindersJson(ctx) ?: return null
         val now = System.currentTimeMillis()
-        val hit = parse(json)?.firstOrNull { it.text.trim() == text.trim() && abs(it.atMs - now) < 3 * 60 * 1000 }
+        val t = text.trim()
+        if (t.isEmpty()) return null
+        val near = parse(json)?.filter { abs(it.atMs - now) < 3 * 60 * 1000 } ?: return null
+        val hit = near.firstOrNull { it.text.trim() == t }
+            ?: near.filter { t.endsWith(it.text.trim()) }.maxByOrNull { it.text.trim().length }
         return hit?.let { requestCode(it.id) }
     }
 }

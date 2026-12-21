@@ -145,6 +145,8 @@ class H(BaseHTTPRequestHandler):
             wait = min(30.0, float((q.get("wait") or ["25"])[0]))
             end = time.time() + wait
             with LOCK:
+                if since > SEQ[0]:   # the phone is ahead of us: the PC restarted
+                    return self._send(200, {"seq": SEQ[0], "events": [], "reset": True})
                 if EVENTS and since < EVENTS[0]["seq"] - 1 and since < SEQ[0] - 500:
                     return self._send(200, {"seq": SEQ[0], "events": [], "reset": True})
                 while SEQ[0] <= since and time.time() < end:
@@ -243,6 +245,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"text": text})
         if p == "/api/answer":
             j = json.loads(body or b"{}")
+            if "q" in j and j["q"] != STATE["confirm"]:
+                return self._send(409, {"error": "stale", "confirm": STATE["confirm"]})
             STATE["confirm"] = None
             emit("confirm_done", None)
             emit("note", "You said yes." if j.get("yes") else "You said no.")

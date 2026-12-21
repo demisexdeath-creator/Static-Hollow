@@ -169,6 +169,7 @@ class Page:
         self.replies = {}
         self.cond = threading.Condition()
         self.console = []
+        self.contexts = {}
         self.dpr = 1.0
         self.off = (0, 0)
 
@@ -205,6 +206,13 @@ class Page:
                 with self.cond:
                     self.replies[msg["id"]] = msg
                     self.cond.notify_all()
+            elif msg.get("method") == "Runtime.executionContextCreated":
+                c = msg["params"]["context"]
+                self.contexts[c["id"]] = c
+            elif msg.get("method") == "Runtime.executionContextDestroyed":
+                self.contexts.pop(msg["params"].get("executionContextId"), None)
+            elif msg.get("method") == "Runtime.executionContextsCleared":
+                self.contexts.clear()
             elif msg.get("method") == "Runtime.consoleAPICalled":
                 p = msg["params"]
                 text = " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", []))
@@ -292,6 +300,16 @@ class Page:
             log(f"  held #{el_id} for {ms} ms")
         return xy
 
+    def bridge_in_frames(self):
+        """Which frames can see window.MaxPhone (only the PC's own page should)."""
+        out = []
+        for cid, c in list(self.contexts.items()):
+            r = self.call("Runtime.evaluate", {"expression": "typeof window.MaxPhone", "contextId": cid,
+                                               "returnByValue": True})
+            v = r.get("result", {}).get("result", {}).get("value")
+            out.append((c.get("origin") or "?", c.get("name") or "", v))
+        return out
+
     def chat_text(self):
         return self.js("document.getElementById('chat').innerText") or ""
 
@@ -369,7 +387,7 @@ def full_test(apk):
     time.sleep(2)
     page.wait("!document.getElementById('pair').hidden || !document.getElementById('app').hidden", 15, "pair or app screen")
     shot("A_02_pair")
-    log("  bridge present in page: " + str(page.js("!!window.MaxPhone")))
+    log("  bridge in page: " + str(page.js("!window.MaxPhone ? 'none' : (typeof window.MaxPhone.getToken === 'function' ? 'legacy' : 'v2 (origin-scoped)')")))
     page.calibrate(w, h)
     PAIR_XY = page.screen_xy("code")
 
@@ -385,7 +403,7 @@ def full_test(apk):
     type_text("123456")
     sh("input keyevent 66")
     if page.wait("!document.getElementById('app').hidden", 15, "the app screen after pairing"):
-        log("  paired; token kept by the app: " + str(bool(page.js("window.MaxPhone.getToken()"))))
+        log("  paired")
     hide_keyboard()
     time.sleep(3)
     shot("A_04_chat")
@@ -431,8 +449,15 @@ def full_test(apk):
         page.tap(tab)
         time.sleep(3)
         shot(f"A_09_{name}")
+        if name == "brain":
+            frames = page.bridge_in_frames()
+            log(f"  MaxPhone per frame (origin, typeof): {frames}")
+            leaks = [f for f in frames if f[0] != f"http://{ADDRESS}" and f[2] not in ("undefined", None)]
+            if leaks:
+                problem(f"the bridge is visible in other frames: {leaks}")
     page.tap("testNotify")
     time.sleep(2)
+    log("  test notification toast: " + repr(page.js("document.getElementById('toast').innerText")))
     notes = sh("dumpsys notification --noredact")
     log("  test notification posted: " + str("This is how his reminders will look" in notes))
 
@@ -482,13 +507,21 @@ def full_test(apk):
     sh(f"am start -n {PKG}/.MainActivity")
     time.sleep(4)
     shot("A_13_came_back")
+    n_main = sh("dumpsys activity activities | grep -c 'io.maxbuddy.phone/.MainActivity'").strip()
+    log(f"  MainActivity records after coming back: {n_main}")
+    page.ws.close()
+    p_back = Page()
+    if p_back.connect(20):
+        p_back.off, p_back.dpr = page.off, page.dpr
+        p_back.console = page.console + p_back.console
+        page = p_back
 
     # the PC goes away and comes back while the app is open
     stop_pc()
     time.sleep(6)
     shot("A_14_pc_off_in_page")
     start_pc()
-    back = page.wait("!document.getElementById('banner').offsetParent || document.getElementById('banner').hidden", 40)
+    back = page.wait("document.getElementById('banner').hidden && !document.getElementById('app').hidden", 40)
     log("  page reconnected by itself when the PC came back: " + str(back))
     if not back:
         problem("the page didn't reconnect by itself when the PC came back")
@@ -573,6 +606,12 @@ def release_test(apk):
     shot("B_03_found")
     if found is not None:
         sh("input tap %d %d" % center(found))
+        time.sleep(2)
+        if "MainActivity" not in resumed() and "Checking" not in native_text("status"):
+            fld = find_native("address", wait=3, quiet=True)
+            if fld is not None and "47830" not in (fld.get("text") or ""):
+                problem("tapping the found PC did nothing the first time")
+                sh("input tap %d %d" % center(found))
     else:
         problem("Find my PC didn't find the PC (it may be on another network in the emulator)")
         sh("input tap %d %d" % center(n))

@@ -22,6 +22,7 @@
     <string name="offline_title">Max\'s PC isn\'t answering</string>
     <string name="offline_body">Is the PC on, with Max running and phone link turned on? Away from home, Tailscale needs to be on too.</string>
     <string name="offline_retry">Retry</string>
+    <string name="offline_retrying">Connecting…</string>
     <string name="offline_change">Change address</string>
 
     <!-- Notifications -->

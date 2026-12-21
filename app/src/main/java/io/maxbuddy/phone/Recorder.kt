@@ -6,6 +6,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -67,7 +68,10 @@ class Recorder(private val cacheDir: File) {
         return true
     }
 
-    /** Stops, writes cacheDir/voice.wav and returns it (null if almost nothing was recorded). */
+    /**
+     * Stops, writes the clip to a new cacheDir/voice*.wav and returns it (null if almost nothing was recorded,
+     * or it couldn't be written). Each clip gets its own file: one can still be uploading while the next stops.
+     */
     @Synchronized
     fun stop(): File? {
         val r = record ?: return null
@@ -87,12 +91,19 @@ class Recorder(private val cacheDir: File) {
         record = null
         val data = synchronized(pcm) { pcm.toByteArray() }
         if (data.size < RATE / 5) return null  // under 0.1 s
-        val f = File(cacheDir, "voice.wav")
-        f.outputStream().use { out ->
-            out.write(wavHeader(data.size))
-            out.write(data)
+        var f: File? = null
+        return try {
+            val out = File.createTempFile("voice", ".wav", cacheDir)
+            f = out
+            out.outputStream().use {
+                it.write(wavHeader(data.size))
+                it.write(data)
+            }
+            out
+        } catch (e: IOException) {
+            f?.delete()   // disk full or cache gone: no clip rather than a crash
+            null
         }
-        return f
     }
 
     companion object {

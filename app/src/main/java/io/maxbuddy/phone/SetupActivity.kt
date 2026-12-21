@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -66,9 +67,13 @@ class SetupActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_CHANGE, false) && Prefs.address(this) != null) {
             if (intent.getBooleanExtra(EXTRA_OFFLINE, false)) statusText.text = getString(R.string.offline_body)
             // Changed your mind? Back goes to Max on the PC you already had, instead of closing the app.
+            // A fresh task with MainActivity at its root, like after Connect (MainActivity is singleTask anyway).
             onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    startActivity(Intent(this@SetupActivity, MainActivity::class.java))
+                    startActivity(
+                        Intent(this@SetupActivity, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    )
                     finish()
                 }
             })
@@ -76,17 +81,27 @@ class SetupActivity : AppCompatActivity() {
     }
 
     private fun busy(on: Boolean) {
-        progress.visibility = if (on) View.VISIBLE else View.GONE
+        // INVISIBLE, not GONE: the views below (the found PCs) must not move when a scan ends, or a tap aimed
+        // at a found PC lands next to it.
+        progress.visibility = if (on) View.VISIBLE else View.INVISIBLE
         connectButton.isEnabled = !on
         findButton.isEnabled = !on
     }
 
+    /** Done typing: put the keyboard away and take focus off the address field, before the screen changes. */
+    private fun doneTyping() {
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(addressField.windowToken, 0)
+        addressField.clearFocus()
+    }
+
     private fun connect(raw: String) {
+        statusText.minHeight = 0
         val address = Prefs.normalize(raw)
         if (address == null) {
-            statusText.text = getString(R.string.setup_bad_address)
+            statusText.text = getString(R.string.setup_bad_address)   // keyboard stays up to fix it
             return
         }
+        doneTyping()
         generation.incrementAndGet()          // stop listening to any scan still running
         scanPool?.shutdownNow()
         busy(true)
@@ -114,6 +129,10 @@ class SetupActivity : AppCompatActivity() {
 
     /** Asks every address on this Wi-Fi (x.x.x.1 to x.x.x.254) whether Max's phone link is there. */
     private fun findPcs() {
+        // Keyboard away now, while nothing is listed yet: the screen settles during the scan instead of
+        // shifting just when the user goes to tap a found PC.
+        doneTyping()
+        statusText.minHeight = 0
         val ip = wifiIpv4()
         if (ip == null) {
             statusText.text = getString(R.string.setup_no_wifi)
@@ -142,6 +161,8 @@ class SetupActivity : AppCompatActivity() {
                         if (gen == generation.get() && !isDestroyed) {
                             busy(false)
                             val n = found.get()
+                            // a shorter status line must not pull the list up either
+                            statusText.minHeight = statusText.height
                             statusText.text = if (n == 0) getString(R.string.setup_found_none)
                                               else getString(R.string.setup_found_some, n)
                         }
@@ -155,6 +176,9 @@ class SetupActivity : AppCompatActivity() {
     private fun addFound(name: String, address: String) {
         val item = LayoutInflater.from(this).inflate(R.layout.item_pc, foundList, false) as TextView
         item.text = getString(R.string.setup_found_item, name, address)
+        item.isClickable = true
+        item.isFocusable = true
+        item.isFocusableInTouchMode = false   // else the first tap would only focus it
         item.setOnClickListener {
             addressField.setText(address)
             connect(address)
