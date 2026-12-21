@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1014">
+<meta name="color-scheme" content="dark">
+<title>Max</title>
+<link rel="icon" href="/ui/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/ui/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/ui/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+<div id="banner" class="banner" role="status" hidden>Reconnecting to your PC...</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- pairing -->
+<section id="pair" class="pair" hidden>
+  <div class="pair-card">
+    <canvas id="pairFace" class="pair-face" aria-hidden="true"></canvas>
+    <h1>Pair with Max</h1>
+    <p class="muted">On your PC, ask Max to pair your phone (or say “turn on phone link” first). He'll show a 6-digit code.</p>
+    <form id="pairForm" autocomplete="off">
+      <label for="code" class="sr-only">6-digit code</label>
+      <input id="code" class="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code"
+             placeholder="000000" aria-label="6-digit code from your PC">
+      <button id="pairBtn" class="btn primary wide" type="submit">Pair</button>
+    </form>
+    <p id="pairMsg" class="pair-msg" role="alert"></p>
+    <button id="changeAddr" class="link" type="button" hidden>Change PC address</button>
+  </div>
+</section>
+
+<!-- the app -->
+<section id="app" class="app" hidden>
+  <header class="top">
+    <div class="who"><span id="dot" class="dot" aria-hidden="true"></span><span id="name">Max</span></div>
+    <div id="modes" class="modes" aria-label="Modes"></div>
+  </header>
+
+  <div class="face-wrap" id="faceWrap">
+    <canvas id="face" class="face" role="img" aria-label="Max's face"></canvas>
+  </div>
+  <div id="stateLine" class="state-line">Connecting...</div>
+
+  <main class="panels">
+    <!-- chat -->
+    <div class="panel" id="p-chat" role="tabpanel" aria-labelledby="t-chat">
+      <div id="chat" class="chat" role="log" aria-live="polite"></div>
+      <button id="jump" class="jump" type="button" hidden aria-label="Scroll to the newest message">↓ New</button>
+      <div id="confirm" class="confirm" hidden>
+        <p id="confirmQ"></p>
+        <div class="confirm-btns">
+          <button id="yes" class="btn primary" type="button">Yes</button>
+          <button id="no" class="btn" type="button">No</button>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="composer-top">
+          <button id="hear" class="chip" type="button" aria-pressed="true">🔊 Hear him on this phone</button>
+          <button id="stop" class="chip danger" type="button" hidden>■ Stop</button>
+        </div>
+        <div class="composer-row">
+          <button id="mic" class="mic" type="button" hidden aria-label="Hold to talk">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+          </button>
+          <form id="sendForm" class="send-form">
+            <label for="msg" class="sr-only">Message to Max</label>
+            <input id="msg" class="msg" type="text" enterkeyhint="send" autocomplete="off" placeholder="Talk to Max...">
+            <button id="send" class="btn primary" type="submit">Send</button>
+          </form>
+        </div>
+        <div id="micHint" class="mic-hint" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <!-- mind -->
+    <div class="panel scroll" id="p-mind" role="tabpanel" aria-labelledby="t-mind" hidden>
+      <div class="panel-head"><h2>His mind</h2><button id="mindRefresh" class="chip" type="button">↻ Refresh</button></div>
+      <div id="mind" class="mind"></div>
+    </div>
+
+    <!-- memories -->
+    <div class="panel scroll" id="p-mem" role="tabpanel" aria-labelledby="t-mem" hidden>
+      <div class="panel-head"><h2>Memories</h2><span id="memCount" class="muted small"></span></div>
+      <form id="memForm" class="search">
+        <label for="memQ" class="sr-only">Search his memories</label>
+        <input id="memQ" type="search" placeholder="Search his memories (or #tag)" enterkeyhint="search">
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <div id="memChips" class="chips"></div>
+      <ul id="memList" class="mem-list"></ul>
+    </div>
+
+    <!-- brain -->
+    <div class="panel" id="p-brain" role="tabpanel" aria-labelledby="t-brain" hidden>
+      <div class="panel-head">
+        <h2>His brain</h2>
+        <label for="brainView" class="sr-only">Brain view</label>
+        <select id="brainView" class="select">
+          <option value="normal">Normal</option>
+          <option value="feelings">Feelings</option>
+          <option value="recalls">Most recalled</option>
+          <option value="timeline">Timeline</option>
+          <option value="gravity">Gravity</option>
+          <option value="dreams">Dreams</option>
+        </select>
+      </div>
+      <div class="frame-wrap"><iframe id="brainFrame" title="Max's 3D brain" sandbox="allow-scripts" allow="fullscreen"></iframe>
+        <div id="brainMsg" class="frame-msg">Loading his brain...</div></div>
+    </div>
+
+    <!-- more -->
+    <div class="panel scroll" id="p-more" role="tabpanel" aria-labelledby="t-more" hidden>
+      <div id="moreHome">
+        <h2>Pages about him</h2>
+        <div id="pageList" class="page-list"></div>
+        <h2>Settings</h2>
+        <div class="settings">
+          <label class="row"><span>Hear him on this phone</span><input id="hear2" type="checkbox" checked></label>
+          <button id="testNotify" class="row btn-row" type="button">Test a notification</button>
+          <button id="changeAddr2" class="row btn-row" type="button" hidden>Change PC address</button>
+          <button id="unpair" class="row btn-row danger-text" type="button">Unpair this phone</button>
+        </div>
+        <p id="info" class="muted small info"></p>
+      </div>
+      <div id="pageView" class="page-view" hidden>
+        <div class="panel-head"><button id="pageBack" class="chip" type="button">← Back</button><h2 id="pageTitle"></h2></div>
+        <div class="frame-wrap"><iframe id="pageFrame" title="Page about Max" sandbox="allow-scripts"></iframe>
+          <div id="pageMsg" class="frame-msg">Loading...</div></div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button id="t-chat" class="tab on" role="tab" aria-selected="true" aria-controls="p-chat" data-tab="chat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4V5Z"/></svg><span>Chat</span></button>
+    <button id="t-mind" class="tab" role="tab" aria-selected="false" aria-controls="p-mind" data-tab="mind">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 0 1-1-9.9A6 6 0 0 1 17.6 7 4.5 4.5 0 0 1 17 16H7Zm1 2.5a1.5 1.5 0 1 0 0 .01Z"/></svg><span>Mind</span></button>
+    <button id="t-mem" class="tab" role="tab" aria-selected="false" aria-controls="p-mem" data-tab="mem">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5V4Zm3 5h8v1.6H8V9Zm0 4h8v1.6H8V13Zm0 4h5v1.6H8V17Z"/></svg><span>Memories</span></button>
+    <button id="t-brain" class="tab" role="tab" aria-selected="false" aria-controls="p-brain" data-tab="brain">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM5 13a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm14 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM11 9.5h2v2.3l4.2 2.4-1 1.7L12 13.5l-4.2 2.4-1-1.7L11 11.8V9.5Z"/></svg><span>Brain</span></button>
+    <button id="t-more" class="tab" role="tab" aria-selected="false" aria-controls="p-more" data-tab="more">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10.5a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Zm7 0a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Zm7 0a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z"/></svg><span>More</span></button>
+  </nav>
+</section>
+
+<audio id="player" preload="auto"></audio>
+<script src="/ui/face.js"></script>
+<script src="/ui/app.js"></script>
+</body>
+</html>
