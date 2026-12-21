@@ -1,0 +1,82 @@
+  emulator settled (load ['5.02'])
+=== Debug build: full walk-through ===
+Performing Streamed Install
+Success
+  screen 1080x2400
+  screenshot A_01_setup.png
+  [A] typed 10.0.2.2:47830 and pressed Connect
+  screenshot A_02_pair.png
+  bridge in page: v2 (origin-scoped)
+  page scale 2.625, page starts at screen -0,128
+  tapped #code
+  wrong code message: "That code didn't work. Check it on your PC (codes last 5 minutes)."
+  screenshot A_03_wrong_code.png
+  tapped #code
+  paired
+  screenshot A_04_chat.png
+  hear him on this phone: 'true'
+  tapped #msg
+  screenshot A_05_typing.png
+  tapped #send
+  screenshot A_06_reply_and_confirm.png
+  his voice clip fetched by the phone: True
+  player: {'src': True, 'paused': True, 't': 1.4, 'err': None}
+  tapped #yes
+  screenshot A_07_after_yes.png
+  held #mic for 2500 ms
+  voice: the recording reached the PC and came back as words
+  voice upload: ('1', '83244')
+  mic hint now: ''
+  screenshot A_08_voice.png
+  tapped #t-mind
+  screenshot A_09_mind.png
+  tapped #t-mem
+  screenshot A_09_memories.png
+  tapped #t-brain
+  screenshot A_09_brain.png
+  MaxPhone per frame (origin, typeof): [('http://10.0.2.2:47830', '', 'object'), ('://', '', 'undefined'), ('://', '', 'undefined')]
+  tapped #t-more
+  screenshot A_09_more.png
+  tapped #testNotify
+  test notification toast: 'Sent a test notification.'
+  test notification posted: True
+  tapped #changeAddr2
+  change address opens setup with the address filled in: True
+  setup status line (should be empty here): ''
+  screenshot A_10_change_address.png
+  back from setup returns to Max: True
+  screenshot A_11_back_from_setup.png
+  waiting 69s for the test reminder
+  reminder went off as a notification: True
+  screenshot A_12_notifications.png
+  screenshot A_13_came_back.png
+  MainActivity windows after coming back: 1
+  screenshot A_14_pc_off_in_page.png
+  page reconnected by itself when the PC came back: True
+  screenshot A_15_pc_back_in_page.png
+  page console: 4 lines, 0 unexpected errors
+  force-stop: 
+  start: Starting: Intent { cmp=io.maxbuddy.phone/.MainActivity } | Status: ok | LaunchState: COLD | Activity: io.maxbuddy.phone/.MainActivity | TotalTime: 888 | WaitTime: 892 | Complete
+  screenshot A_16_opening_with_pc_off.png
+  resumed: topResumedActivity=ActivityRecord{4a60c52 u0 io.maxbuddy.phone/.MainActivity t9}
+  screenshot A_17_offline_screen.png
+  offline screen shown: True
+  screenshot A_18_retry.png
+  after Retry, the page is back and still paired: True
+=== Release build (the one you install): smoke test ===
+Performing Streamed Install
+Success
+  wrong address says: "Couldn't reach Max at 10.0.2.2:1. Is the PC on, with Max running and phone link turned on?"
+  screenshot B_01_wrong_address.png
+  screenshot B_02_finding.png
+  Find my PC: 'Max · 10.0.2.2:47830'; status 'Found 1. Tap one to connect.'
+  screenshot B_03_found.png
+  screenshot B_04_notification_permission.png
+  allowed notifications
+  screenshot B_05_pair.png
+  release: paired and talking to the PC: True
+  screenshot B_06_chat.png
+  Back from chat leaves the app: True
+  screenshot B_07_reopened.png
+
+PROBLEMS: 0
