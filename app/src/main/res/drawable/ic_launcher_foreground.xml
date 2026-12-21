@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Max's head: light grey shell, dark screen, teal eyes and smile, antenna with a dot. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#C9D3E0" android:pathData="M26,49 h4 v11 h-4 z M78,49 h4 v11 h-4 z" />
+    <path android:strokeColor="#8B91A1" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M54,29.5 L54,34" />
+    <path android:fillColor="#2FD3A7" android:pathData="M50.5,26 a3.5,3.5 0 1 0 7,0 a3.5,3.5 0 1 0 -7,0 z" />
+    <path android:fillColor="#E2E9F1" android:pathData="M42,34 h24 a12,12 0 0 1 12,12 v20 a12,12 0 0 1 -12,12 h-24 a12,12 0 0 1 -12,-12 v-20 a12,12 0 0 1 12,-12 z" />
+    <path android:fillColor="#131923" android:pathData="M44,41 h20 a8,8 0 0 1 8,8 v13 a8,8 0 0 1 -8,8 h-20 a8,8 0 0 1 -8,-8 v-13 a8,8 0 0 1 8,-8 z" />
+    <path android:fillColor="#2FD3A7" android:pathData="M41.5,53 a4.5,4.5 0 1 0 9,0 a4.5,4.5 0 1 0 -9,0 z M57.5,53 a4.5,4.5 0 1 0 9,0 a4.5,4.5 0 1 0 -9,0 z" />
+    <path android:strokeColor="#2FD3A7" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M48,61 q6,5 12,0" />
+</vector>

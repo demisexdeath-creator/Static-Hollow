@@ -1,0 +1,53 @@
+name: Build Max phone APK
+
+# Builds the Max phone app on GitHub's computers (free for public repos) and saves the APK
+# as dist/Max.apk on this same branch, plus as a downloadable artifact on the run.
+on:
+  push:
+    branches: [max-phone-app]
+    paths-ignore: ["dist/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to save dist/Max.apk back to this branch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Build the release APK
+        env:
+          MAX_KEYSTORE_BASE64: ${{ secrets.MAX_KEYSTORE_BASE64 }}
+          MAX_KEYSTORE_PASSWORD: ${{ secrets.MAX_KEYSTORE_PASSWORD }}
+          MAX_KEY_ALIAS: ${{ secrets.MAX_KEY_ALIAS }}
+          MAX_KEY_PASSWORD: ${{ secrets.MAX_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: max-phone-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Save Max.apk on this branch
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk dist/Max.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist/Max.apk
+          git commit -m "Build Max.apk (${GITHUB_SHA::7})"
+          git push

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Max</string>
+
+    <!-- Setup -->
+    <string name="setup_title">Connect to Max\'s PC</string>
+    <string name="setup_body">On your PC, ask Max to turn on phone link and pair your phone. He shows an address like 192.168.1.23:47830. Type it here, or let the app find your PC on this Wi-Fi.</string>
+    <string name="setup_address_hint">192.168.1.23:47830 or my-pc.tailnet.ts.net:47830</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_find">Find my PC</string>
+    <string name="setup_checking">Checking %1$s…</string>
+    <string name="setup_cant_reach">Couldn\'t reach Max at %1$s. Is the PC on, with Max running and phone link turned on?</string>
+    <string name="setup_not_max">Something answered at %1$s, but it isn\'t Max.</string>
+    <string name="setup_bad_address">That doesn\'t look like an address. Try something like 192.168.1.23:47830.</string>
+    <string name="setup_no_wifi">Connect your phone to the same Wi-Fi as your PC first.</string>
+    <string name="setup_scanning">Looking for Max on %1$s…</string>
+    <string name="setup_found_none">No PC with Max answered on this Wi-Fi. Make sure phone link is turned on, or type the address.</string>
+    <string name="setup_found_some">Found %1$d. Tap one to connect.</string>
+    <string name="setup_found_item">%1$s  ·  %2$s</string>
+
+    <!-- Offline -->
+    <string name="offline_title">Max\'s PC isn\'t answering</string>
+    <string name="offline_body">Is the PC on, with Max running and phone link turned on? Away from home, Tailscale needs to be on too.</string>
+    <string name="offline_retry">Retry</string>
+    <string name="offline_change">Change address</string>
+
+    <!-- Notifications -->
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_reminders_desc">Max\'s reminders, timers and alarms</string>
+    <string name="channel_max">Max</string>
+    <string name="channel_max_desc">Messages from Max</string>
+    <string name="notify_title">Max</string>
+    <string name="kind_timer">Timer</string>
+    <string name="kind_alarm">Alarm</string>
+</resources>

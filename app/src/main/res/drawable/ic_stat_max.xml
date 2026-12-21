@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small notification icon (white on transparent). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64"
+    android:tint="#FFFFFFFF">
+    <group android:translateX="-22" android:translateY="-20">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M26,49 h4 v11 h-4 z M78,49 h4 v11 h-4 z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round"
+            android:pathData="M54,29.5 L54,34" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M50.5,26 a3.5,3.5 0 1 0 7,0 a3.5,3.5 0 1 0 -7,0 z" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M42,34 h24 a12,12 0 0 1 12,12 v20 a12,12 0 0 1 -12,12 h-24 a12,12 0 0 1 -12,-12 v-20 a12,12 0 0 1 12,-12 z M44,41 h20 a8,8 0 0 1 8,8 v13 a8,8 0 0 1 -8,8 h-20 a8,8 0 0 1 -8,-8 v-13 a8,8 0 0 1 8,-8 z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M41.5,53 a4.5,4.5 0 1 0 9,0 a4.5,4.5 0 1 0 -9,0 z M57.5,53 a4.5,4.5 0 1 0 9,0 a4.5,4.5 0 1 0 -9,0 z" />
+    </group>
+</vector>
