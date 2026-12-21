@@ -37,7 +37,13 @@ jobs:
         run: |
           set -o pipefail
           echo "Android SDK: $ANDROID_HOME"
-          gradle assembleRelease assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          # downloads from Maven sometimes fail for a moment on GitHub's side, so try up to 3 times
+          for try in 1 2 3; do
+            if gradle assembleRelease assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log; then exit 0; fi
+            grep -q "Could not \(get\|resolve\|download\)" build.log || exit 1
+            echo "Download hiccup, trying again ($try)"; sleep 20
+          done
+          exit 1
 
       # Turns the important lines of a failed build into annotations, so they can be read without signing in.
       - name: Show build errors
