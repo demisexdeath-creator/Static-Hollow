@@ -507,8 +507,11 @@ def full_test(apk):
     sh(f"am start -n {PKG}/.MainActivity")
     time.sleep(4)
     shot("A_13_came_back")
-    n_main = sh("dumpsys activity activities | grep -c 'io.maxbuddy.phone/.MainActivity'").strip()
-    log(f"  MainActivity records after coming back: {n_main}")
+    acts = sh("dumpsys activity activities")
+    n_main = len(set(re.findall(r"ActivityRecord\{(\w+) u0 io\.maxbuddy\.phone/\.MainActivity", acts)))
+    log(f"  MainActivity windows after coming back: {n_main}")
+    if n_main > 1:
+        problem(f"{n_main} copies of the main screen are open")
     page.ws.close()
     p_back = Page()
     if p_back.connect(20):
@@ -668,8 +671,10 @@ def settle():
 
 
 def main():
+    global REMIND_AT
     debug_apk, release_apk = sys.argv[1], sys.argv[2]
     settle()
+    REMIND_AT = time.time() + 150
     start_pc()
     try:
         full_test(debug_apk)

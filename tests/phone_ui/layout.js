@@ -22,9 +22,27 @@
   function update() {
     const w = window.innerWidth, h = window.innerHeight;
     const typing = typingField();
-    if (!typing || !tallest[w] || h > tallest[w]) tallest[w] = h;
-    const open = typing && tallest[w] - h > Math.max(100, tallest[w] * 0.15);
+    const wasOpen = root.classList.contains("kb-open");
+    // only learn the full height while no keyboard can be up (tapping Send moves focus off the field
+    // while the keyboard is still showing: that height is not the full one)
+    if ((!typing && !wasOpen) || !tallest[w] || h > tallest[w]) tallest[w] = h;
+    const shorter = tallest[w] - h > Math.max(100, tallest[w] * 0.15);
+    // opening needs a text field; once open it stays until the page really gets taller again, so the
+    // tab bar doesn't jump back in (and move Send away) in the middle of a tap
+    const open = shorter && (typing || wasOpen);
     root.classList.toggle("kb-open", open);
+  }
+
+  // Tapping Send (or the other composer buttons) keeps the focus, and so the keyboard, in the text box,
+  // like a messaging app; the tap still clicks.
+  const form = document.getElementById("sendForm");
+  if (form) {
+    const keep = (e) => {
+      const b = e.target.closest && e.target.closest("button");
+      if (b && b.id !== "mic" && document.activeElement && document.activeElement.id === "msg") e.preventDefault();
+    };
+    form.addEventListener("pointerdown", keep);
+    form.addEventListener("mousedown", keep);
   }
 
   window.addEventListener("resize", update);
