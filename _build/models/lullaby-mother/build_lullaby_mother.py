@@ -760,7 +760,7 @@ def main():
         os.makedirs(RENDERS, exist_ok=True)
         only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
         draft = "--draft" in sys.argv
-        q, k = (16, .5) if draft else (48, 1)
+        q, k = (16, .5) if draft else (32, 1)
         want = lambda n: only is None or n in only
         out = lambda n: os.path.join(RENDERS, n + ".png")
         if want("nursery"):
