@@ -1,7 +1,8 @@
 name: Build Max phone APK
 
-# Builds the Max phone app on GitHub's computers (free for public repos) and saves the APK
-# as dist/Max.apk on this same branch, plus as a downloadable artifact on the run.
+# Builds the Max phone app on GitHub's computers and saves it as dist/Max.apk on this branch.
+# Then a second job installs it on an Android emulator, walks through it against a fake PC
+# (tests/mock_server.py, made-up data) and saves screenshots to the max-phone-tests branch.
 on:
   push:
     branches: [max-phone-app]
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # to save dist/Max.apk back to this branch
+  contents: write   # to save dist/Max.apk and the test screenshots
 
 jobs:
   build:
@@ -27,7 +28,7 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
-      - name: Build the release APK
+      - name: Build the APKs
         env:
           MAX_KEYSTORE_BASE64: ${{ secrets.MAX_KEYSTORE_BASE64 }}
           MAX_KEYSTORE_PASSWORD: ${{ secrets.MAX_KEYSTORE_PASSWORD }}
@@ -36,14 +37,14 @@ jobs:
         run: |
           set -o pipefail
           echo "Android SDK: $ANDROID_HOME"
-          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle assembleRelease assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
       # Turns the important lines of a failed build into annotations, so they can be read without signing in.
       - name: Show build errors
         if: failure()
         run: |
           python3 - <<'PY'
-          import os, re
+          import re
           try:
               lines = open("build.log", errors="replace").read().splitlines()
           except FileNotFoundError:
@@ -56,8 +57,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: max-phone-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: max-phone-apks
+          path: app/build/outputs/apk/*/*.apk
           if-no-files-found: error
 
       - name: Save Max.apk on this branch
@@ -68,4 +69,63 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f dist/Max.apk
           git commit -m "Build Max.apk (${GITHUB_SHA::7})"
+          git pull --rebase -q || true
           git push
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: max-phone-apks
+          path: apks
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -R apks
+          pip install --quiet websocket-client
+
+      - name: Walk through the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
+          script: python3 tests/drive.py apks/debug/*.apk apks/release/*.apk
+
+      - name: Report
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          def enc(t): return t.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          r = Path("test-results/report.txt")
+          text = r.read_text() if r.exists() else "no report"
+          print("::notice title=Test report::" + enc(text[-30000:]))
+          for line in text.splitlines():
+              if line.startswith("PROBLEM:"):
+                  print("::warning title=Problem::" + enc(line[:2000]))
+          PY
+
+      - name: Save screenshots to the max-phone-tests branch
+        if: always()
+        run: |
+          [ -d test-results ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan max-phone-tests
+          git rm -rf -q --cached .
+          git add -f test-results
+          git commit -q -m "Emulator test of ${GITHUB_SHA::7}"
+          git push -f -q origin max-phone-tests
