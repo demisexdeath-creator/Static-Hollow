@@ -110,6 +110,7 @@ assets/js             site.js (menu, search, home scene), search-index.js (gener
 assets/fonts          The font files and their licences (SIL Open Font License)
 assets/img            The mod's menu layers, item textures, cover art and screenshots
 _build/               Page sources, the build script and TODO.md (not needed to view the site)
+_build/models/        3D models: the Watcher and the Lullaby Mother (.blend, .glb, preview renders and the scripts that build them)
 ```
 
 ## Credits
